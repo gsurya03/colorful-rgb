@@ -10,6 +10,7 @@ use std::{
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
+const GPU_RGB_DISABLED: &str = "GPU RGB disabled in v0.3.1; use fans and RAM only.";
 const MODES: [&str; 6] = ["Solid", "Breathing", "Rainbow", "Wave", "Cycle", "Off"];
 /// Editable effect, base color, intensity and animation rate.
 struct State {
@@ -109,11 +110,7 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
     let mut state = State::default();
     let mut row = 0;
     let mut message = String::new();
-    let mut armed = false;
     let mut ram: Option<sdk::Ram> = None;
-    let mut gpu: Option<File> = None;
-    let mut tested: Option<File> = None;
-    let mut last_rgb = None;
     let mut sent = Instant::now() - Duration::from_secs(1);
     // The animation clock advances independently of keyboard repeat speed.
     let mut phase = 0.;
@@ -146,17 +143,6 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
                     if let Err(e) = r.update(&frame) {
                         message = format!("RAM paused: {e}");
                         ram = None
-                    }
-                }
-                // The logo has one color, so it follows the first slot of the pattern.
-                if let Some(g) = &mut gpu {
-                    if last_rgb != Some(frame[0]) {
-                        if let Err(e) = lights::stream(g, frame[0]) {
-                            message = format!("GPU paused: {e}");
-                            gpu = None
-                        } else {
-                            last_rgb = Some(frame[0])
-                        }
                     }
                 }
                 prev = Some(frame);
@@ -216,21 +202,15 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
         ui += if target.is_none() {
             "  Demo only   Q Quit"
         } else {
-            "  S Sync fans + RAM   Enter Stop / fans only   O Off   Q Quit\r\n  G GPU test / unlink   R RAM solid   T Tuning"
+            "  S Sync fans + RAM   Enter Stop / fans only   O Off   Q Quit\r\n  R RAM solid   T Tuning"
         };
         ui += &format!(
-            "\x1b[K\r\n  Fans {}    RAM {}    GPU {}\x1b[K\r\n  ",
+            "\x1b[K\r\n  Fans {}    RAM {}    GPU RGB disabled\x1b[K\r\n  ",
             if file.is_some() { "LIVE" } else { "-" },
             ram.as_ref()
                 .map(|r| format!("x{} LIVE", r.count()))
                 .unwrap_or("-".into()),
-            if gpu.is_some() {
-                "LIVE"
-            } else if tested.is_some() {
-                "Red test • Y link / N cancel"
-            } else {
-                "-"
-            }
+
         );
 
         // Reserve the status line for color input or live playback guidance.
@@ -303,8 +283,6 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
             k.to_ascii_lowercase()
         };
         esc = 0;
-        let confirmed = armed;
-        armed = false;
         message.clear();
         // Static RAM writes use the selected base color and brightness.
         let rgb = if state.mode == 5 {
@@ -314,10 +292,6 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
                 .color
                 .map(|v| ((v as u16 * state.light as u16 + 50) / 100) as u8)
         };
-        // Only an immediate Y after the red test may enable GPU streaming.
-        if key != b'y' {
-            tested = None
-        }
         match key {
             // Start the board first so it stays live if the SDK is unavailable.
             b's' if target.is_some() => {
@@ -349,36 +323,8 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
                     print!("\x1b[2J")
                 }
             }
-            // A linked GPU disconnects immediately. A new test requires two presses.
-            b'g' if target.is_some() => {
-                if gpu.take().is_some() {
-                    message = "GPU unlinked; last color retained.".into()
-                } else if file.is_none() {
-                    message = "Press S or Enter first.".into()
-                } else if confirmed {
-                    // Keep the tested handle so linking cannot accidentally reopen another bus.
-                    match lights::begin_gpu().and_then(|mut f| {
-                        lights::stream(&mut f, [60, 0, 0])?;
-                        Ok(f)
-                    }) {
-                        Ok(f) => {
-                            tested = Some(f);
-                            message =
-                                "Did the GPU turn dim red? Y only if it did. N cancels.".into()
-                        }
-                        Err(e) => message = format!("GPU test failed: {e}"),
-                    }
-                } else {
-                    armed = true;
-                    message = "Experimental I2C write. G again to test dim red on GPU.".into()
-                }
-            }
-            // Invalidate both caches so the new device receives a static frame too.
-            b'y' if tested.is_some() => {
-                gpu = tested.take();
-                prev = None;
-                last_rgb = None
-            }
+            // Neither legacy key may initiate any GPU device operation.
+            b'g' | b'y' => message = GPU_RGB_DISABLED.into(),
             // Restore normal stdin before the line-oriented tuning menu runs.
             b't' if target.is_some() => {
                 drop(input);
@@ -397,7 +343,6 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
                 // Enter resets optional links and toggles the motherboard stream.
                 if let Some(dev) = &target {
                     ram = None;
-                    gpu = None;
                     file = if file.is_some() {
                         None
                     } else {
@@ -445,21 +390,16 @@ fn main() -> io::Result<()> {
             lights::ram(None)
         }
         ["ram", hex] => lights::ram(Some(parse(hex)?)),
-        ["gpu-test", hex] => {
-            // Require explicit consent before the experimental I²C handshake.
-            let rgb = parse(hex)?;
-            println!("Experimental GPU I2C write. Type GPU to try the handshake and color.");
-            let mut line = String::new();
-            io::stdin().read_line(&mut line)?;
-            if line.trim() != "GPU" {
-                return Err(io::Error::other("Cancelled"));
-            }
-            lights::gpu(rgb)
+        // Reject old GPU commands before parsing colors, prompting or opening devices.
+        ["gpu-test", ..] => Err(io::Error::other(GPU_RGB_DISABLED)),
+        ["--version"] | ["-V"] => {
+            println!("colorful-rgb {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
         }
         ["--demo"] => tui(None),
         ["--check"] => device::detect().map(|_| ()),
         ["--help"] | ["-h"] => {
-            println!("colorful-rgb [--demo | --check | --info | --ram-check | --gpu-bus | tune | ram RRGGBB | gpu-test RRGGBB | off | set RRGGBB [0-100]]");
+            println!("colorful-rgb [--version | --demo | --check | --info | --ram-check | --gpu-bus | tune | ram RRGGBB | off | set RRGGBB [0-100]]");
             Ok(())
         }
         ["off"] | ["set", _] | ["set", _, _] => {
