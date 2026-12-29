@@ -1,6 +1,8 @@
 # colorful-rgb
 
-Control Colorful motherboard lighting, ENE memory and an experimental GPU logo from one Linux terminal. The Rust app renders a shared animation and sends each device the colors it can display. It controls LEDs only on the fan headers. It does not set fan speed.
+Control Colorful motherboard lighting and ENE memory from one Linux terminal. The Rust app renders a shared animation and sends each device the colors it can display. It controls LEDs only on the fan headers. It does not set fan speed.
+
+> **Important:** GPU RGB writes are disabled in v0.3.1. Do not use the G/G red test or `gpu-test` command in the old v0.3.0 executable. The exact GPU lighting protocol was not verified. Fan and RAM control remain available.
 
 ## Hardware status
 
@@ -8,9 +10,9 @@ Control Colorful motherboard lighting, ENE memory and an experimental GPU logo f
 | --- | --- | --- |
 | BATTLE-AX B850M-PLUS WIFI | USB 2f4c:1000, HID interface 02 | Fan lighting confirmed on one system |
 | ENE DRAM | OpenRGB SDK on localhost, Direct mode | Two modules detected on the target system. Streaming tested in simulation |
-| BATTLE-AX RTX 5060 Ti | PCI 10de:2d04, subsystem 7377:2100 | Experimental I²C protocol. Physical operation unverified |
+| BATTLE-AX RTX 5060 Ti | PCI 10de:2d04, subsystem 7377:2100 | GPU lighting disabled; no physical compatibility claim |
 
-Other controllers are outside the current detection rules. See [hardware notes](docs/hardware.md) before trying the GPU or performance controls.
+Other controllers are outside the current detection rules. See [hardware notes](docs/hardware.md) before using performance controls.
 
 ## Build and preview
 
@@ -47,7 +49,7 @@ colorful-rgb --ram-check
 colorful-rgb
 ```
 
-Press **S**, check the live indicators, then press **5** for a uniform color cycle or **3** for a moving rainbow. Each RAM stick samples the same 200-slot pattern. The optional GPU logo tracks the first color. Keep the terminal open during animation.
+Press **S**, check the live indicators, then press **5** for a uniform color cycle or **3** for a moving rainbow. Each RAM stick samples the same 200-slot pattern. Keep the terminal open during animation.
 
 | Key | Action |
 | --- | --- |
@@ -57,8 +59,7 @@ Press **S**, check the live indicators, then press **5** for a uniform color cyc
 | Arrow keys or H J K L | Select a row and adjust its value |
 | X | Type six hexadecimal digits, then Enter to accept or Esc to cancel |
 | R | Send the base color once to unlinked RAM using OpenRGB CLI |
-| G twice | Attempt the [experimental GPU test](docs/hardware.md#experimental-gpu-lighting) while live |
-| Y / N | Link the tested GPU or cancel. G unlinks a live GPU |
+| G / Y | Legacy GPU controls are disabled; no device access |
 | T | Leave lighting for the optional tuning menu |
 | O | Select black. In preview, start output to send it |
 | Q / Ctrl+C | Quit and leave the last transmitted frame |
@@ -77,7 +78,8 @@ Stopping output does not restore earlier colors. To darken all linked lights, pr
 | `colorful-rgb set 00FFFF 25` | Set board lighting at 25 percent. Omitting brightness uses 100 percent |
 | `colorful-rgb off` | Turn off board LEDs only |
 | `colorful-rgb ram FF6600` | Send a static color to all ENE DRAM devices |
-| `colorful-rgb gpu-test 400000` | Prompt before an experimental GPU transaction |
+| `colorful-rgb gpu-test` | Rejects the disabled legacy command before hardware access |
+| `colorful-rgb --version` | Print the installed version |
 | `colorful-rgb tune` | Open the performance menu |
 
 ## Development
