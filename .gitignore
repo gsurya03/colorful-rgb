@@ -1,0 +1,6 @@
+/target/
+/colorful-rgb
+/SHA256SUMS
+*.tar.gz
+*.bundle
+.env

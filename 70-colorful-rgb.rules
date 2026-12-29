@@ -1,0 +1,3 @@
+# Separate parent matches for USB device and interface.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2f4c", ATTRS{idProduct}=="1000", ENV{.COLORFUL_RGB}="1"
+SUBSYSTEM=="hidraw", ENV{.COLORFUL_RGB}=="1", ATTRS{bInterfaceNumber}=="02", ATTRS{bInterfaceClass}=="03", TAG+="uaccess"
