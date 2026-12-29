@@ -15,14 +15,9 @@ The rule grants the active local session access to interface 02 of USB 2f4c:1000
 
 Check that the OpenRGB server on 127.0.0.1 port 6742 lists ENE DRAM modules in Direct mode or offers that mode. Close competing effects. If the device list changes, the app drops the RAM session to avoid stale indices. Press S to reconnect. R uses a separate Static mode and can pause animation during discovery.
 
-## Experimental GPU lighting
+## GPU RGB status
 
-The test performs a real I²C write to address 0x61 on NVIDIA adapter 1, even if the reply fails validation. The exact card protocol is unconfirmed. Unknown hardware may respond unpredictably. Skip the test if uncertain. Do not force an address, scan other adapters or grant access to every bus.
-
-1. Run `colorful-rgb --gpu-bus` and check the selected adapter. A permission problem requires access to this adapter, which can expose other devices on the same bus.
-2. Start the TUI, press S or Enter, then press G twice if you accept the experimental write.
-3. Only press Y if the physical logo actually changes to dim red. Otherwise press N and stop testing. Cancellation leaves the test color in place.
-4. Press G to unlink the GPU. A failed handshake prevents streaming. A matching response alone cannot prove that color control works.
+GPU RGB is disabled in v0.3.1. The previous experimental red test wrote to an unverified GPU controller even before linking. Do not run that test or the old one-shot GPU command in v0.3.0. This release removes the write implementation, rejects the legacy command and displays disabled status in the TUI. The `--gpu-bus` diagnostic only reads sysfs to identify a potential adapter; it does not open an I²C device. No GPU bus permissions are needed for fan/RAM synchronization.
 
 ## Optional performance controls
 
@@ -35,6 +30,5 @@ Save work before tuning. Unstable values can cause crashes and data loss. Driver
 ## Protocol references
 
 - [Colorful motherboard frame format on a related Z890 board](https://blog.dimeta.top/archives/cong-igame-center-dao-linux-colorful-cvn-z890-ark-frozen-rgb-kong-zhi-qi-ni-xiang-yu-qt-kong-zhi-tai-shi-xian)
-- [OpenRGB Colorful GPU controller](https://github.com/CalcProgrammer1/OpenRGB/tree/master/Controllers/ColorfulGPUController)
 - [OpenRGB SDK implementation](https://github.com/CalcProgrammer1/OpenRGB/blob/master/NetworkServer.cpp)
 - [NVIDIA Management Library](https://docs.nvidia.com/deploy/nvml-api/)
