@@ -13,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Test and build Linux x86-64
@@ -24,7 +24,7 @@ jobs:
           cd dist
           ./colorful-rgb-linux-x86_64 --help
           sha256sum colorful-rgb-linux-x86_64 > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: colorful-rgb-linux-x86_64
           path: dist/
@@ -37,7 +37,7 @@ jobs:
       contents: write
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: colorful-rgb-linux-x86_64
       - name: Publish tag with verified executable
@@ -45,4 +45,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS.txt
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release already published. Keeping its original assets."
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes colorful-rgb-linux-x86_64 SHA256SUMS.txt
