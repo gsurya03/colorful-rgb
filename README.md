@@ -2,7 +2,7 @@
 
 Control Colorful motherboard lighting and ENE memory from one Linux terminal. The Rust app renders a shared animation and sends each device the colors it can display. It controls LEDs only on the fan headers. It does not set fan speed.
 
-> **Important:** GPU RGB writes are disabled in v0.3.1. Do not use the G/G red test or `gpu-test` command in the old v0.3.0 executable. The exact GPU lighting protocol was not verified. Fan and RAM control remain available.
+> **Important:** GPU RGB writes have been disabled since v0.3.1. Do not use the G/G red test or `gpu-test` command in the old v0.3.0 executable. The exact GPU lighting protocol was not verified. Fan and RAM control remain available.
 
 ## Hardware status
 
@@ -29,10 +29,14 @@ Demo mode never opens the hardware. Use a truecolor terminal at least 82 columns
 
 ```sh
 install -Dm755 target/release/colorful-rgb ~/.local/bin/colorful-rgb
-colorful-rgb --check
+colorful-rgb
 ```
 
-Look for a single MATCH on interface 02. The hidraw number can change between boots. If the device matches but opening it fails, follow [Linux permissions](docs/hardware.md#motherboard-access).
+### First-run permissions
+
+Run as your desktop user. If the matching board denies write access, colorful-rgb asks before using sudo once to install its embedded udev rule, refresh the matched device and retry. Press **Y** to approve or Enter to decline. No RGB frame is sent until you activate an output.
+
+Already used a temporary ACL such as `setfacl`? Run `colorful-rgb --setup` to install the permanent rule now. Use `colorful-rgb --check` to verify write access without sending colors or prompting. See [Linux permissions](docs/hardware.md#motherboard-access) for troubleshooting and removal.
 
 ## Sync the fans and RAM
 
@@ -71,7 +75,8 @@ Stopping output does not restore earlier colors. To darken all linked lights, pr
 | Command | Effect |
 | --- | --- |
 | `colorful-rgb --demo` | Preview effects without hardware |
-| `colorful-rgb --check` | Inspect motherboard USB descriptors |
+| `colorful-rgb --check` | Inspect the USB match and test write access without setup |
+| `colorful-rgb --setup` | Install or refresh the permanent motherboard access rule |
 | `colorful-rgb --info` | Show CPU, GPU, tuning capabilities and OpenRGB inventory |
 | `colorful-rgb --ram-check` | Count compatible SDK devices without changing modes |
 | `colorful-rgb --gpu-bus` | Print the selected I²C path without a handshake |
