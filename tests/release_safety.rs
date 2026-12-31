@@ -27,5 +27,8 @@ fn version_reports_release() {
         .output()
         .expect("run version");
     assert!(result.status.success());
-    assert_eq!(String::from_utf8_lossy(&result.stdout).trim(), "colorful-rgb 0.3.1");
+    assert_eq!(
+        String::from_utf8_lossy(&result.stdout).trim(),
+        concat!("colorful-rgb ", env!("CARGO_PKG_VERSION"))
+    );
 }
