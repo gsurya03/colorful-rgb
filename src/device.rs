@@ -130,7 +130,7 @@ impl Target {
             io::Error::new(
                 e.kind(),
                 format!(
-                    "{} on {}. Check README permissions.",
+                    "{} on {}. Run colorful-rgb --setup in a terminal.",
                     e,
                     self.path.display()
                 ),

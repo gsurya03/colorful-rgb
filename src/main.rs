@@ -2,6 +2,7 @@
 
 mod device;
 mod lights;
+mod permissions;
 mod sdk;
 mod tune;
 use std::{
@@ -10,7 +11,7 @@ use std::{
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
-const GPU_RGB_DISABLED: &str = "GPU RGB disabled in v0.3.1; use fans and RAM only.";
+const GPU_RGB_DISABLED: &str = "GPU RGB disabled; use fans and RAM only.";
 const MODES: [&str; 6] = ["Solid", "Breathing", "Rainbow", "Wave", "Cycle", "Off"];
 /// Editable effect, base color, intensity and animation rate.
 struct State {
@@ -103,6 +104,10 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
     // Check both streams before entering raw mode or emitting escape sequences.
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return Err(io::Error::other("Use an interactive terminal"));
+    }
+    // Prompt before raw mode. Opening the node alone sends no lighting frames.
+    if let Some(board) = &target {
+        drop(permissions::prepare(board, false)?);
     }
     let _guard = Terminal(stty(&["-g"])?);
     stty(&["raw", "-echo", "min", "0", "time", "1"])?;
@@ -210,7 +215,6 @@ fn tui(target: Option<device::Target>) -> io::Result<()> {
             ram.as_ref()
                 .map(|r| format!("x{} LIVE", r.count()))
                 .unwrap_or("-".into()),
-
         );
 
         // Reserve the status line for color input or live playback guidance.
@@ -397,9 +401,20 @@ fn main() -> io::Result<()> {
             Ok(())
         }
         ["--demo"] => tui(None),
-        ["--check"] => device::detect().map(|_| ()),
+        ["--check"] => {
+            let board = device::detect()?;
+            drop(board.open()?);
+            println!("Write access available. No RGB data sent.");
+            Ok(())
+        }
+        ["--setup"] => {
+            let board = device::detect()?;
+            drop(permissions::prepare(&board, true)?);
+            println!("Permanent rule present and write access verified.");
+            Ok(())
+        }
         ["--help"] | ["-h"] => {
-            println!("colorful-rgb [--version | --demo | --check | --info | --ram-check | --gpu-bus | tune | ram RRGGBB | off | set RRGGBB [0-100]]");
+            println!("colorful-rgb [--version | --demo | --setup | --check | --info | --ram-check | --gpu-bus | tune | ram RRGGBB | off | set RRGGBB [0-100]]");
             Ok(())
         }
         ["off"] | ["set", _] | ["set", _, _] => {
@@ -415,7 +430,10 @@ fn main() -> io::Result<()> {
                     .filter(|x| *x <= 100)
                     .ok_or(io::Error::other("Brightness must be 0-100"))?
             }
-            device::send(&mut device::detect()?.open()?, &s.frame(0.))
+            device::send(
+                &mut permissions::prepare(&device::detect()?, false)?,
+                &s.frame(0.),
+            )
         }
         _ => Err(io::Error::other("Invalid arguments. Try --help")),
     }
