@@ -2,14 +2,14 @@
 
 ## Motherboard access
 
-Run the TUI as your desktop user. If a matched board returns permission denied, install the supplied rule from the repository root and reboot.
+Run `colorful-rgb` as the active local desktop user. On permission denial the TUI, `set` and `off` offer interactive setup before sending any colors. A standalone release binary includes the rule. No source checkout is needed.
 
-```sh
-sudo install -Dm644 70-colorful-rgb.rules /etc/udev/rules.d/70-colorful-rgb.rules
-sudo udevadm control --reload-rules
-```
-
-The rule grants the active local session access to interface 02 of USB 2f4c:1000. Remove the installed rule and reboot to undo the change. If no interface matches, inspect `lsusb -d 2f4c:1000` and `colorful-rgb --check`. Changing permissions cannot fix a descriptor mismatch.
+- Review the destination and approve with **Y**. Only the setup command runs under sudo. Sudo handles authentication, so cached credentials may skip the password prompt.
+- Setup installs `/etc/udev/rules.d/70-colorful-rgb.rules` without overwriting existing files or symlinks. The rule uses uaccess for USB 2f4c:1000, HID interface 02. It grants no GPU or I²C access.
+- The helper reloads udev, triggers only the matched hidraw node and retries access for about two seconds. Launches with working access skip setup. Declining leaves the system untouched.
+- Run `colorful-rgb --setup` if temporary permissions hide a missing rule or to refresh a matching rule after a failed reload. A conflicting file must be reviewed manually. Noninteractive sessions never request setup.
+- If access is still denied, confirm you have an active local logind session, then log out and back in or reboot and run `colorful-rgb --check`. No MATCH means discovery failed. Check `lsusb -d 2f4c:1000` first.
+- To undo installation, remove only the installed rule after verifying its contents and reboot. Existing manual ACLs are independent.
 
 ## RAM troubleshooting
 
@@ -17,7 +17,7 @@ Check that the OpenRGB server on 127.0.0.1 port 6742 lists ENE DRAM modules in D
 
 ## GPU RGB status
 
-GPU RGB is disabled in v0.3.1. The previous experimental red test wrote to an unverified GPU controller even before linking. Do not run that test or the old one-shot GPU command in v0.3.0. This release removes the write implementation, rejects the legacy command and displays disabled status in the TUI. The `--gpu-bus` diagnostic only reads sysfs to identify a potential adapter; it does not open an I²C device. No GPU bus permissions are needed for fan/RAM synchronization.
+GPU RGB is disabled since v0.3.1. The previous experimental red test wrote to an unverified GPU controller even before linking. Do not run that test or the old one-shot GPU command in v0.3.0. This release removes the write implementation, rejects the legacy command and displays disabled status in the TUI. The `--gpu-bus` diagnostic only reads sysfs to identify a potential adapter; it does not open an I²C device. No GPU bus permissions are needed for fan/RAM synchronization.
 
 ## Optional performance controls
 
